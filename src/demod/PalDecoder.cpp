@@ -217,15 +217,15 @@ bool PalDecoder::edge(double& at) const
     at = double(place) - 0.5;
 
     const int width = std::max(2, int(std::lround(us(0.3))));
-    const int64_t near = int64_t(std::ceil(us(0.45)));
+    const int64_t around = int64_t(std::ceil(us(0.45)));
     const double level = m_blank - m_height / 2.0, shift = (width & 1) ? 0.0 : -0.5; // of the middle of the window
-    x = sample(double(place - near)) - width / 2;
+    x = sample(double(place - around)) - width / 2;
     double s = 0.0, last = 0.0, nearest = 1e9;
     for (int k = 0; k < width; k++)
         s += x[k];
-    for (int64_t i = -near; i <= near; i++, x++) {
+    for (int64_t i = -around; i <= around; i++, x++) {
         const double v = m_sign * s / width;
-        if (i > -near && last >= level && v < level) {
+        if (i > -around && last >= level && v < level) {
             const double p = double(i - 1) + (last - level) / (last - v) + shift;
             if (std::fabs(p) < std::fabs(nearest))
                 nearest = p;
