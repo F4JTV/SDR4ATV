@@ -1,0 +1,22 @@
+# builds
+/build*/
+!/build*.sh
+!/build*.bat
+/dist/
+/appimage-work/
+/packaging/android/deps/
+*.deb
+*.AppImage
+*.apk
+*.aab
+# the signing key of the Android app must never get here
+*.keystore
+*.keystore.txt
+*.jks
+# personal files of the editors
+/CMakeLists.txt.user*
+/CMakeUserPresets.json
+/.vs/
+/.vscode/
+/.idea/
+__pycache__/

@@ -1,0 +1,15 @@
+# miniaudio (public domain or MIT-0): sound output, no library to install
+add_library(miniaudio STATIC miniaudio.c)
+target_include_directories(miniaudio PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(miniaudio PUBLIC MA_NO_ENCODING MA_NO_DECODING MA_NO_GENERATION
+    MA_NO_RESOURCE_MANAGER MA_NO_NODE_GRAPH MA_NO_ENGINE)
+target_link_libraries(miniaudio PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
+if(UNIX)
+    target_link_libraries(miniaudio PUBLIC m)
+endif()
+if(MSVC)
+    target_compile_options(miniaudio PRIVATE /w)
+else()
+    target_compile_options(miniaudio PRIVATE -w)
+endif()
+set_target_properties(miniaudio PROPERTIES POSITION_INDEPENDENT_CODE ON)

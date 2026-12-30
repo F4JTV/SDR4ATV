@@ -1,0 +1,7 @@
+Part of libwdi (https://github.com/pbatard/libwdi, Pete Batard; LGPL-3.0 or
+later, see COPYING-LGPL), commit 30df0c0 (July 2025): the library behind Zadig.
+
+pki.c makes the signed catalogue without which Windows refuses a driver package.
+It is used by sdr4atv-drivers.exe (src/tools/windows). One change, marked SDR4ATV:
+the certificate lasts ten years instead of ending in January 2029. The headers
+are unchanged; config.h is SDR4ATV's own.

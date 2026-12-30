@@ -1,0 +1,6 @@
+libhydrasdr from https://github.com/hydrasdr/hydrasdr-host, version 1.1.4
+(4 November 2026, commit e64e27d): HydraSDR RFOne. MIT and BSD-3-Clause, see
+LICENSE.md.
+
+One change, marked SDR4ATV: src/hydrasdr.h, HYDRASDR_STATIC, for a library that
+is part of the program.

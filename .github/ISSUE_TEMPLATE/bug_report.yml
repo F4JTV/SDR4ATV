@@ -1,0 +1,49 @@
+name: Problem
+description: Something does not work as it should
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: SDR4ATV version and package
+      description: The version is in the Settings tab, *About* card
+      placeholder: 0.9.0, Windows installer
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: Ubuntu 24.04, or Android 15 on a Pixel 8
+    validations:
+      required: true
+  - type: input
+    id: radios
+    attributes:
+      label: Radios
+      placeholder: RTL-SDR V4 to receive, Pluto on USB to transmit
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: And what you expected. Copy the messages exactly as they are.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How to make it happen
+      placeholder: |
+        1. Load the preset "70 cm DATV 437 MHz: DVB-S2 QPSK 2/3, 333 kS/s"
+        2. Press Transmit
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Screenshots, recordings, log
+      description: |
+        A picture of the whole window shows the settings at the same time.
+        On Linux, starting `SDR4ATV_DEBUG=1 sdr4atv` in a terminal prints figures every second.
+        After a problem with a driver on Windows, `C:\ProgramData\SDR4ATV\drivers.log`.

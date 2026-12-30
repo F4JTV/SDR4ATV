@@ -1,0 +1,14 @@
+libairspy from https://github.com/airspy/airspyone_host, commit bd15be3
+(26 January 2025): Airspy R2 and Mini. BSD-3-Clause and MIT, see LICENSE.md.
+
+Do not replace the iqconverter_* files by newer ones: since 11 June 2025 their
+licence only allows them within the "Airspy ecosystem", which rules out a free
+program under the GPL. The other files have not changed since (July 2026).
+
+Changes, all marked SDR4ATV:
+  - src/airspy.h: AIRSPY_STATIC, for a library that is part of the program.
+  - src/airspy.c, prepare_transfers(): RAW_IO of WinUSB on Windows, so that no
+    sample is lost between two requests (libusb 1.0.30 or newer).
+
+The names of the iqconverter functions exist in libhydrasdr as well:
+CMakeLists.txt gives those of this copy a prefix.

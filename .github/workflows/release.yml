@@ -1,0 +1,303 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Builds every package with the scripts of this repository, tries them, and
+# makes a release of them.
+#   - push on main, pull request, or by hand (Actions > Packages > Run workflow):
+#     the packages stay attached to the run
+#   - push of a tag, v1.2.3 or v1.2.3-beta1: they also go into a draft release,
+#     which is public once you press "Publish release"
+# docs/RELEASING.md explains the steps, and the signing key of the Android app.
+name: Packages
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**", ".github/ISSUE_TEMPLATE/**"] # not looked at for tags
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", ".github/ISSUE_TEMPLATE/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+env:
+  # Windows and Android. The .deb packages use the Qt of their distribution, the
+  # AppImage the one that make_appimage.sh names.
+  QT_VERSION: "6.11.2"
+  AQT: "aqtinstall==3.3.*"
+  # what this Qt needs, see build_android.sh
+  ANDROID_NDK_VERSION: "27.2.12479018"
+  ANDROID_PLATFORM: "android-36"
+  ANDROID_BUILD_TOOLS: "36.0.0"
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.info.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: info
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          bash tools/release_info.sh ${TAG:+"$TAG"} | tee -a "$GITHUB_STEP_SUMMARY"
+          test "${PIPESTATUS[0]}" = 0
+          echo "version=$(bash tools/release_info.sh --version)" >> "$GITHUB_OUTPUT"
+
+  deb:
+    name: Ubuntu ${{ matrix.ubuntu }}
+    needs: version
+    runs-on: ubuntu-24.04
+    container: ubuntu:${{ matrix.ubuntu }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ["24.04", "26.04"]
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      DEB: sdr4atv_${{ needs.version.outputs.version }}_ubuntu${{ matrix.ubuntu }}_amd64.deb
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: |
+          chmod +x ./*.sh # lost when the files come from Windows
+          ./make_deb.sh --install-deps
+          mv sdr4atv_*.deb "$DEB" # GitHub does not keep the ~ of the name
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sdr4atv-ubuntu${{ matrix.ubuntu }}
+          path: ${{ env.DEB }}
+          if-no-files-found: error
+      - name: Install and try
+        run: |
+          apt-get install -y "./$DEB" python3
+          python3 tools/smoke_test.py /usr/bin/sdr4atv
+
+  appimage:
+    name: AppImage
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      # Qt and FFmpeg, which only change with the script
+      - uses: actions/cache@v6
+        with:
+          path: |
+            appimage-work/qt
+            appimage-work/ffmpeg
+          key: appimage-${{ hashFiles('make_appimage.sh') }}
+      - name: Build in Ubuntu 22.04
+        run: |
+          chmod +x ./*.sh
+          ./make_appimage.sh --docker
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sdr4atv-appimage
+          path: SDR4ATV-*-x86_64.AppImage
+          if-no-files-found: error
+      - name: Try
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libopengl0 libxkbcommon0 libfontconfig1 fonts-dejavu-core
+          python3 tools/smoke_test.py SDR4ATV-*-x86_64.AppImage --appimage-extract-and-run
+
+  windows:
+    name: Windows
+    needs: version
+    runs-on: windows-2022
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Qt
+        run: |
+          python -m pip install --quiet "$env:AQT"
+          python -m aqt install-qt windows desktop $env:QT_VERSION win64_msvc2022_64 -O C:\Qt
+      # FFmpeg and the others take vcpkg most of an hour the first time
+      - name: Folder for the libraries that vcpkg has built
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/vcpkg-cache"
+          echo "VCPKG_BINARY_SOURCES=clear;files,$(cygpath -w "$RUNNER_TEMP/vcpkg-cache"),readwrite" >> "$GITHUB_ENV"
+      - id: vcpkg
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/vcpkg-cache
+          key: vcpkg-windows-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-windows-
+      - name: Build
+        shell: cmd
+        run: |
+          set "PATH=%PATH%;%ProgramFiles(x86)%\Microsoft Visual Studio\Installer"
+          for /f "usebackq delims=" %%i in (`vswhere -latest -products * -property installationPath`) do set "VS=%%i"
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          set "VCPKG_ROOT=%VCPKG_INSTALLATION_ROOT%"
+          call build_windows.bat C:\Qt\%QT_VERSION%\msvc2022_64
+          exit /b %ERRORLEVEL%
+      # also after an error further on: the next run then starts from there
+      - if: always() && steps.vcpkg.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/vcpkg-cache
+          key: vcpkg-windows-${{ hashFiles('vcpkg.json') }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: windows-logs
+          path: |
+            build-win/errors.log
+            build-win/vcpkg-manifest-install.log
+            C:/vcpkg/buildtrees/**/*.log
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sdr4atv-windows
+          path: |
+            dist/SDR4ATV-*-win64-setup.exe
+            dist/SDR4ATV-*-win64-portable.zip
+          if-no-files-found: error
+      - name: Installer and LimeSuite.dll are there
+        shell: bash
+        run: |
+          ls -l dist dist/SDR4ATV
+          test -f dist/SDR4ATV-${{ needs.version.outputs.version }}-win64-setup.exe
+          test -f dist/SDR4ATV/LimeSuite.dll || echo "::warning::This package has no LimeSuite.dll: the LimeSDR will not work with it"
+      - name: Try the portable version
+        shell: bash
+        run: python tools/smoke_test.py dist/SDR4ATV/sdr4atv.exe
+
+  android:
+    name: Android
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      SIGNED: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ "$SIGNED" != true ]; then
+              echo "::warning::No signing key (secret ANDROID_KEYSTORE_BASE64, see docs/RELEASING.md): this app is for trying only, and does not go into a release"
+              exit 0
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode --ignore-garbage > "$RUNNER_TEMP/sdr4atv.keystore"
+          # a wrong password or alias is told here, not deep in the output of Gradle
+          if ! keytool -list -keystore "$RUNNER_TEMP/sdr4atv.keystore" -storepass "$STORE_PASS" -alias "$KEY_ALIAS" > /dev/null; then
+              echo "::error::The keystore does not open with ANDROID_KEYSTORE_PASSWORD, or has no key ANDROID_KEY_ALIAS"
+              exit 1
+          fi
+      - name: Install Qt
+        run: |
+          python3 -m venv "$RUNNER_TEMP/aqt"
+          "$RUNNER_TEMP/aqt/bin/pip" install --quiet "$AQT"
+          "$RUNNER_TEMP/aqt/bin/aqt" install-qt linux desktop "$QT_VERSION" linux_gcc_64 -m qtmultimedia qtshadertools -O "$HOME/Qt"
+          "$RUNNER_TEMP/aqt/bin/aqt" install-qt linux android "$QT_VERSION" android_arm64_v8a -m qtmultimedia qtshadertools -O "$HOME/Qt"
+      # A folder of its own: Qt takes the newest platform it finds, and the one of
+      # the machine has previews of the next Android
+      - name: Install the Android SDK and NDK
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          mkdir -p "$HOME/sdk"
+          yes | "$sdkmanager" --sdk_root="$HOME/sdk" --licenses > /dev/null || true
+          "$sdkmanager" --sdk_root="$HOME/sdk" --install "platform-tools" "platforms;$ANDROID_PLATFORM" \
+              "build-tools;$ANDROID_BUILD_TOOLS" "ndk;$ANDROID_NDK_VERSION" > /dev/null
+          ls "$HOME/sdk" "$HOME/sdk/ndk"
+      - id: deps
+        uses: actions/cache/restore@v6
+        with:
+          path: packaging/android/deps/arm64-v8a
+          key: android-${{ env.ANDROID_NDK_VERSION }}-${{ hashFiles('packaging/android/build_deps.sh', 'packaging/android/limesuite_usb.*') }}
+      - name: Build
+        env:
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x ./*.sh packaging/android/*.sh
+          export ANDROID_SDK_ROOT="$HOME/sdk" ANDROID_HOME="$HOME/sdk"
+          export ANDROID_NDK_ROOT="$HOME/sdk/ndk/$ANDROID_NDK_VERSION"
+          export JAVA_HOME="$JAVA_HOME_21_X64" QT_ROOT="$HOME/Qt/$QT_VERSION"
+          unset ANDROID_NDK ANDROID_NDK_HOME ANDROID_NDK_LATEST_HOME
+          if [ "$SIGNED" = true ]; then
+              export QT_ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/sdr4atv.keystore" QT_ANDROID_KEYSTORE_ALIAS="$KEY_ALIAS"
+              export QT_ANDROID_KEYSTORE_STORE_PASS="$STORE_PASS" QT_ANDROID_KEYSTORE_KEY_PASS="${KEY_PASS:-$STORE_PASS}"
+          fi
+          ./build_android.sh
+          [ ! -f packaging/android/deps/arm64-v8a/no-limesuite.txt ] ||
+              echo "::warning::This app was made without LimeSuite: the LimeSDR will not work with it"
+      - if: always() && steps.deps.outputs.cache-hit != 'true' && hashFiles('packaging/android/deps/arm64-v8a/ndk-version.txt') != ''
+        uses: actions/cache/save@v6
+        with:
+          path: packaging/android/deps/arm64-v8a
+          key: ${{ steps.deps.outputs.cache-primary-key }}
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/sdr4atv.keystore"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.SIGNED == 'true' && 'sdr4atv-android' || 'test-android-debug-key' }}
+          path: SDR4ATV-*-arm64-v8a.apk
+          if-no-files-found: error
+
+  release:
+    name: Draft release
+    if: github.ref_type == 'tag'
+    needs: [version, deb, appimage, windows, android]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: sdr4atv-*
+          merge-multiple: true
+      - name: Notes and checksums
+        run: |
+          (cd dist && sha256sum -- *) | tee sums.txt
+          mv sums.txt dist/SHA256SUMS.txt
+          row() { [ ! -f "dist/$1" ] || echo "| \`$1\` | $2 |"; }
+          {
+              bash tools/release_info.sh "$TAG"
+              echo
+              echo "### Which file"
+              echo
+              echo "| File | For |"
+              echo "|---|---|"
+              row "SDR4ATV-$VERSION-win64-setup.exe" "Windows 10 and 11: installer, with the USB drivers of the radios"
+              row "SDR4ATV-$VERSION-win64-portable.zip" "Windows 10 and 11: nothing to install"
+              row "sdr4atv_${VERSION}_ubuntu24.04_amd64.deb" "Ubuntu 24.04 and derivatives: \`sudo apt install ./sdr4atv_${VERSION}_ubuntu24.04_amd64.deb\`"
+              row "sdr4atv_${VERSION}_ubuntu26.04_amd64.deb" "Ubuntu 26.04, the same way"
+              row "SDR4ATV-$VERSION-x86_64.AppImage" "Other Linux distributions (glibc 2.35 or later): make it executable and start it"
+              row "SDR4ATV-$VERSION-arm64-v8a.apk" "Android 9 or later, 64-bit ARM"
+          } | tee notes.md
+          [ -f "dist/SDR4ATV-$VERSION-arm64-v8a.apk" ] ||
+              echo "::warning::No signing key: the Android app is not in this release (docs/RELEASING.md)"
+      - name: Draft
+        run: |
+          kind=()
+          case "$TAG" in v0.* | *-*) kind=(--prerelease) ;; esac
+          if gh release view "$TAG" > /dev/null 2>&1; then
+              gh release upload "$TAG" dist/* --clobber
+          else
+              gh release create "$TAG" dist/* --draft --verify-tag "${kind[@]}" --title "SDR4ATV ${TAG#v}" --notes-file notes.md
+          fi
+          echo "The draft is on the Releases page: try the packages, then press *Publish release*." >> "$GITHUB_STEP_SUMMARY"

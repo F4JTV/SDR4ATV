@@ -1,0 +1,114 @@
+name: Test report
+description: What you tried with your radio, whether it works or not
+title: "[Test] "
+labels: ["test report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for trying SDR4ATV. A report that says "it works" is as useful as one about a problem.
+        Between two radios, always use a cable with at least 40 dB of attenuators.
+  - type: input
+    id: version
+    attributes:
+      label: SDR4ATV version
+      description: Settings tab, *About* card
+      placeholder: "0.9.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package
+      options:
+        - Windows installer
+        - Windows portable zip
+        - Ubuntu 24.04 package (.deb)
+        - Ubuntu 26.04 package (.deb)
+        - AppImage
+        - Android app
+        - Built from the sources
+    validations:
+      required: true
+  - type: input
+    id: computer
+    attributes:
+      label: System and computer
+      placeholder: Windows 11, Intel i5-1240P, USB 3 port
+    validations:
+      required: true
+  - type: dropdown
+    id: receiver
+    attributes:
+      label: Receiving radio
+      multiple: true
+      options:
+        - None
+        - HackRF One
+        - ADALM-Pluto (USB)
+        - Pluto+ or Pluto on the network
+        - LimeSDR-USB
+        - LimeSDR Mini
+        - bladeRF 2.0 micro
+        - bladeRF x40 or x115
+        - RTL-SDR
+        - Airspy R2
+        - Airspy Mini
+        - HydraSDR RFOne
+        - SDRplay RSP
+        - Fobos SDR
+        - IQ recording
+    validations:
+      required: true
+  - type: dropdown
+    id: transmitter
+    attributes:
+      label: Transmitting radio
+      multiple: true
+      options:
+        - None
+        - HackRF One
+        - ADALM-Pluto (USB)
+        - Pluto+ or Pluto on the network
+        - LimeSDR-USB
+        - LimeSDR Mini
+        - bladeRF 2.0 micro
+        - bladeRF x40 or x115
+        - Another station or a repeater
+        - IQ file
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Exact model and firmware
+      description: When there are several, for instance the SDRplay RSP or the firmware of a Pluto+
+      placeholder: RSPdx-R2, API 3.15
+  - type: textarea
+    id: modes
+    attributes:
+      label: What you tried
+      description: One line for each mode, with the frequency, the symbol rate or the width, and the result
+      placeholder: |
+        DVB-S2 QPSK 2/3, 333 kS/s, 437 MHz: works, MER 28 dB, steady for 10 minutes
+        DVB-T 1 MHz, 437 MHz: locks, then the sound stops after a minute
+        Reception and transmission at once: not tried
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: In short
+      options:
+        - Everything I tried works
+        - Part of it works
+        - Nothing works
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: |
+        Messages of the program, counters (*Samples lost*, *Output underruns*), screenshots.
+        For a signal that is not received, five seconds of *Record > IQ samples* help most: files above 25 MB need a link.

@@ -1,0 +1,15 @@
+librtlsdr from https://github.com/rtlsdrblog/rtl-sdr-blog, commit 81c394d
+(10 December 2026). GPL-2.0-or-later (see COPYING and AUTHORS).
+
+Built into SDR4ATV on every platform, for the RTL-SDR Blog V4 and because it
+detaches the DVB-T driver of the Linux kernel (dvb_usb_rtl28xxu) while the
+receiver is in use, then gives it back.
+
+Changes, all marked SDR4ATV:
+  - src/librtlsdr.c and include/rtl-sdr.h: rtlsdr_open_by_fd() opens a device by
+    the file descriptor that Android gives. rtlsdr_open() is split in two for it,
+    its instructions are the same.
+  - src/librtlsdr.c: winsock2.h and min() for Visual Studio, because SDR4ATV
+    defines WIN32_LEAN_AND_MEAN and NOMINMAX.
+  - src/librtlsdr.c, rtlsdr_read_async(): RAW_IO of WinUSB on Windows, so that
+    no sample is lost between two requests (libusb 1.0.30 or newer).

@@ -1,0 +1,15 @@
+libfobos from https://github.com/rigexpert/libfobos, version 2.4.1, commit
+1e0fab3 (18 June 2026): Fobos SDR of RigExpert, with its standard firmware.
+LGPL-2.1, see LICENSE.
+
+Changes, all marked SDR4ATV:
+  - src/fobos.h: FOBOS_STATIC, for a library that is part of the program.
+  - src/fobos.c and .h: fobos_rx_open_fd() opens a device by the file descriptor
+    that Android gives. fobos_rx_open() is split in two for it, its
+    instructions are the same.
+  - src/fobos.c, fobos_rx_read_async(): RAW_IO of WinUSB on Windows, so that no
+    sample is lost between two requests (libusb 1.0.30 or newer); a request that
+    cannot be sent ends the reception instead of being forgotten.
+  - fobos_rx_get_other_count(): devices with the "agile" firmware, which needs
+    another library. fobos_rx_get_failures(): incomplete blocks.
+  - No messages on the console.

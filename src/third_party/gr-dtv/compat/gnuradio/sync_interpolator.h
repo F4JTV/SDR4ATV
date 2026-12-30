@@ -1,0 +1,4 @@
+#ifndef SDR4ATV_GR_COMPAT_SYNC_INTERPOLATOR_H
+#define SDR4ATV_GR_COMPAT_SYNC_INTERPOLATOR_H
+#include <gnuradio/block.h>
+#endif

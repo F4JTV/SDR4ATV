@@ -1,0 +1,44 @@
+The DVB-S / DVB-S2, DVB-T and DVB-T2 receivers of OnAir, by Kristijonas Adomaitis and the OnAir
+contributors: https://github.com/adswill/OnAir-SDR (https://on-air.dev),
+commit d411bcf (24 December 2026). GPL-3.0-or-later with the attribution terms
+of ADDITIONAL-TERMS.md; the contributors are listed in CONTRIBUTORS.md.
+
+    Based on OnAir by Kristijonas Adomaitis - https://on-air.dev
+    OnAir contributors: https://github.com/adswill/OnAir-SDR/blob/main/CONTRIBUTORS.md
+
+Only the files that the television receivers need, at the same place as in
+OnAir. Eight of them are modified, December 2026:
+  - core/src/dvbs/dvbs_spec.cpp, analysePsd(): when one carrier among several
+    is asked for, the remains of a very clean carrier are no longer taken for a
+    second one (the lock then took 5 s instead of 1 s, one time in five).
+  - core/src/dvbs/dvbs_rx.cpp, ready(): sample rates from 200 kS/s on, instead
+    of 2 MS/s (it received nothing below, without a word).
+    huntCheck(): when noise has been taken for a carrier before the signal came,
+    the search starts again as soon as the signal shows in the spectrum (one
+    start in twenty took five to seven seconds, now less than one).
+  - core/src/dvbs/dvbs_s2rx.cpp and .h, resync(): when symbols are missing
+    (samples lost on the USB link, a transmitter that stops for an instant), the
+    next header is looked for in the symbols already received. One frame is
+    lost, instead of three frames and a new search (about one second at
+    333 kS/s). The number of cuts is in the telemetry (dvbs_tel.h).
+  - core/src/dvbt/dvbt_rx.cpp: a carrier offset of half a carrier no longer
+    makes the integer search end one carrier beside the signal; the search is
+    limited to 3 % of the channel in narrow channels; the telemetry says when
+    the spectrum is inverted.
+  - core/src/fec/fec_proto.cpp: the assembly that works around a fault of MinGW
+    is left out with Clang, which does not need it (Visual Studio 2026 refuses
+    it).
+  - core/include/dect2/t2/t2.h, nativeRateHz(): 2, 3 and 4 MHz.
+  - core/include/dect2/t2/t2rx.h: RxTelemetry without the results of the other
+    modes of OnAir, "mirrored" added.
+
+Added for SDR4ATV:
+  - core/src/fec/fec_proto_cpp.cpp: Reed-Solomon, BCH and LDPC tables, written
+    in Rust in OnAir (rust/onair_fec), translated to C++. No Rust compiler is
+    needed. tests/fec_golden.cpp compares both: identical results.
+  - core/src/sdr4atv_support.cpp: small stand-ins for the parts left out.
+
+To update: copy the same files again from a newer OnAir, apply the change above
+if it is still needed, then build.
+
+Compiled by src/demod/CMakeLists.txt.

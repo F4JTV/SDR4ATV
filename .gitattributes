@@ -1,0 +1,6 @@
+# cmd.exe loses its place (goto, call) in batch files with Unix line ends
+*.bat text eol=crlf
+*.sh text eol=lf
+*.py text eol=lf
+# as their authors deliver them
+src/third_party/** -text
