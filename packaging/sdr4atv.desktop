@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=SDR4ATV
+GenericName=Amateur television
+GenericName[fr]=Télévision d'amateur
+Comment=Receive and transmit amateur television (DATV, ATV) with an SDR
+Comment[fr]=Recevoir et émettre la télévision d'amateur (DATV, ATV) avec un SDR
+Exec=sdr4atv
+Icon=sdr4atv
+Terminal=false
+Categories=AudioVideo;Video;HamRadio;Engineering;
+Keywords=DATV;ATV;DVB-S;DVB-S2;DVB-T;DVB-T2;PAL;teletext;HackRF;Pluto;LimeSDR;RTL-SDR;Airspy;HydraSDR;SDRplay;Fobos;bladeRF;SDR;QO-100;ham;

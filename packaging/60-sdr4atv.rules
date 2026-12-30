@@ -1,0 +1,28 @@
+# USB access to the radios of SDR4ATV for the user of the desktop session (uaccess)
+# and for the plugdev group. Installed by the SDR4ATV package; with the AppImage or
+# a build from the sources, copy this file to /etc/udev/rules.d, then unplug the
+# radio and plug it in again.
+ACTION=="remove", GOTO="sdr4atv_end"
+SUBSYSTEM!="usb", GOTO="sdr4atv_end"
+
+# HackRF One, HackRF Jawbreaker, rad1o
+ATTR{idVendor}=="1d50", ATTR{idProduct}=="6089|604b|cc15", MODE="0664", GROUP="plugdev", TAG+="uaccess"
+# ADALM-Pluto, Pluto+
+ATTR{idVendor}=="0456", ATTR{idProduct}=="b673", MODE="0664", GROUP="plugdev", TAG+="uaccess"
+ATTR{idVendor}=="2fa2", ATTR{idProduct}=="5a32", MODE="0664", GROUP="plugdev", TAG+="uaccess"
+# LimeSDR-USB, LimeSDR Mini
+ATTR{idVendor}=="1d50", ATTR{idProduct}=="6108", MODE="0664", GROUP="plugdev", TAG+="uaccess"
+ATTR{idVendor}=="0403", ATTR{idProduct}=="601f", MODE="0664", GROUP="plugdev", TAG+="uaccess"
+# RTL-SDR
+ATTR{idVendor}=="0bda", ATTR{idProduct}=="2832|2838", MODE="0664", GROUP="plugdev", TAG+="uaccess"
+# Airspy R2, Airspy Mini
+ATTR{idVendor}=="1d50", ATTR{idProduct}=="60a1", MODE="0664", GROUP="plugdev", TAG+="uaccess"
+# HydraSDR RFOne
+ATTR{idVendor}=="38af", ATTR{idProduct}=="0001", MODE="0664", GROUP="plugdev", TAG+="uaccess"
+# Fobos SDR
+ATTR{idVendor}=="16d0", ATTR{idProduct}=="132e", MODE="0664", GROUP="plugdev", TAG+="uaccess"
+# bladeRF 2.0 micro, bladeRF x40 and x115
+ATTR{idVendor}=="2cf0", ATTR{idProduct}=="5250|5246", MODE="0664", GROUP="plugdev", TAG+="uaccess"
+ATTR{idVendor}=="1d50", ATTR{idProduct}=="6066", MODE="0664", GROUP="plugdev", TAG+="uaccess"
+
+LABEL="sdr4atv_end"
